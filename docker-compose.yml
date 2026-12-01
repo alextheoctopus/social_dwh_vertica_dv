@@ -14,6 +14,12 @@ services:
       VERTICA_DB_PASSWORD: "vertica123"
       VERTICA_DATA_PATH: /data
 
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/vertica/bin/vsql -h localhost -U dbadmin -w $$VERTICA_DB_PASSWORD -d social_dwh -Atc 'SELECT 1'"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+      start_period: 2m
     ports:
       - "127.0.0.1:5433:5433"
 
@@ -23,5 +29,30 @@ services:
       - ./data:/csv:ro
       - ./sql:/sql:ro
 
+  airflow:
+    build:
+      context: ./docker
+      dockerfile: airflow.Dockerfile
+    command: standalone
+    depends_on:
+      vertica:
+        condition: service_healthy
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+      AIRFLOW__CORE__EXECUTOR: SequentialExecutor
+      AIRFLOW__CORE__PARALLELISM: "1"
+      VERTICA_DB_PASSWORD: "vertica123"
+    ports:
+      - "127.0.0.1:8082:8080"
+    volumes:
+      - airflow_home:/opt/airflow
+      - ./dags:/opt/airflow/dags:ro
+      - ./monitoring:/opt/lab/monitoring:ro
+      - ./sql:/opt/lab/sql:ro
+      - ./scripts:/opt/lab/scripts:ro
+      - ./data:/opt/lab/data
+
 volumes:
+  airflow_home:
   vertica_data:

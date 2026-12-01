@@ -4,7 +4,7 @@ COPY stg.people
     DELIMITER ','
     ENCLOSED BY '"'
     SKIP 1
-    ABORT ON ERROR;
+    ABORT ON ERROR NO COMMIT;
 
 -- 2. Загружаем группы
 COPY stg.groups
@@ -12,7 +12,7 @@ COPY stg.groups
     DELIMITER ','
     ENCLOSED BY '"'
     SKIP 1
-    ABORT ON ERROR;
+    ABORT ON ERROR NO COMMIT;
 
 -- 3. Загружаем сообщения
 COPY stg.chats
@@ -20,4 +20,5 @@ COPY stg.chats
     DELIMITER ','
     ENCLOSED BY '"'
     SKIP 1
-    ABORT ON ERROR;
+    ABORT ON ERROR NO COMMIT;
+COMMIT;
