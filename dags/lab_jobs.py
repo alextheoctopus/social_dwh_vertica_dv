@@ -20,6 +20,11 @@ START = pendulum.datetime(2024, 1, 1, tz="UTC")
 
 
 def connect():
+    """Открывает и возвращает соединение с базой social_dwh в Vertica.
+
+    Пароль берётся из переменной окружения VERTICA_DB_PASSWORD.
+    Автоматическая фиксация транзакций отключена.
+    """
     return vertica_python.connect(
         host="vertica", database="social_dwh", user="dbadmin",
         password=os.environ["VERTICA_DB_PASSWORD"], autocommit=False,
@@ -27,6 +32,11 @@ def connect():
 
 
 def script(cursor, path):
+    """Выполняет через cursor команды из файла path относительно каталога sql.
+
+    Разбирает файл на отдельные SQL-команды и выполняет их по порядку.
+    Если команда вернула строки, считывает их перед следующей командой.
+    """
     for statement in sqlparse.split((ROOT / "sql" / path).read_text(encoding="utf-8")):
         cursor.execute(statement)
         if cursor.description:
@@ -34,10 +44,22 @@ def script(cursor, path):
 
 
 def prepare():
+    """Запускает подготовку CSV в отдельном процессе Python.
+
+    Скрипт записывает очищенные файлы в data/clean. При ненулевом коде
+    завершения исключение передаётся Airflow, чтобы остановить загрузку.
+    """
     subprocess.run([sys.executable, ROOT / "scripts/prepare_csv.py"], check=True)
 
 
 def load_layer(ddl, dml, tables, replace=False):
+    """Создаёт таблицы слоя по скрипту ddl и загружает данные скриптом dml.
+
+    При replace=True сначала создаёт схемы и очищает таблицы из tables.
+    Возвращает прирост числа строк за загрузку. Для STG отсчёт начинается
+    после очистки, поэтому результат равен размеру загруженного снимка.
+    Airflow сохраняет это число в XCom для системной витрины.
+    """
     with connect() as db:
         c = db.cursor()
         if replace:
@@ -47,6 +69,7 @@ def load_layer(ddl, dml, tables, replace=False):
             for table in tables:
                 c.execute(f"DELETE FROM {table}")
         def count():
+            """Возвращает суммарное число строк во всех таблицах текущего слоя."""
             c.execute("SELECT " + " + ".join(f"(SELECT COUNT(*) FROM {t})" for t in tables))
             return c.fetchone()[0]
         before = count()
@@ -57,6 +80,11 @@ def load_layer(ddl, dml, tables, replace=False):
 
 
 def refresh_analytics():
+    """Создаёт аналитические витрины при первом запуске и обновляет их из Data Vault.
+
+    Пересчитывает показатели по месяцам, группам и пользователям,
+    затем фиксирует результаты обновления трёх таблиц схемы dm.
+    """
     with connect() as db:
         cursor = db.cursor()
         script(cursor, "analytics/01_create_marts.sql")
@@ -65,6 +93,13 @@ def refresh_analytics():
 
 
 def snapshot():
+    """Обновляет в Vertica снимки расписаний и выполнения задач Airflow.
+
+    Сопоставляет эталон из monitoring/expected.json с активными DAG
+    и их шагами. Собирает состояния задач для запусков с логической датой
+    за последние 30 дней. Для успешных шагов загрузки берёт из XCom число строк.
+    Заменяет содержимое обеих таблиц снимков в схеме sys одной транзакцией.
+    """
     expected = json.loads((ROOT / "monitoring/expected.json").read_text())
     now = pendulum.now("UTC")
     schedules, runs = [], []
