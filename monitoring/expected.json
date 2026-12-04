@@ -1,0 +1,4 @@
+{
+  "load_social_dwh": {"cron": "0 3 * * *", "tasks": ["prepare_csv", "load_staging", "load_hubs", "load_links", "load_satellites", "refresh_analytics"]},
+  "refresh_monitoring": {"cron": "*/15 * * * *", "tasks": ["refresh_snapshot"]}
+}
