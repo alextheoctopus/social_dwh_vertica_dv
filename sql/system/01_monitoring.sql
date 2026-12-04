@@ -30,6 +30,28 @@ SELECT s.*,
 FROM sys.schedule_snapshot s;
 
 CREATE OR REPLACE VIEW sys.task_status AS
-SELECT dag_id, run_id, task_id, run_type, task_state, attempt,
-       started_at, finished_at, duration_seconds, rows_loaded, checked_at
-FROM sys.task_snapshot;
+WITH runs AS (
+    SELECT dag_id,
+           run_id,
+           MIN(started_at) AS first_task_started_at
+    FROM sys.task_snapshot
+    GROUP BY dag_id, run_id
+    HAVING MIN(started_at) IS NOT NULL
+),
+ranked_runs AS (
+    SELECT dag_id,
+           run_id,
+           ROW_NUMBER() OVER (
+               PARTITION BY dag_id
+               ORDER BY first_task_started_at DESC, run_id DESC
+           ) AS rn
+    FROM runs
+)
+SELECT t.dag_id, t.run_id, t.task_id, t.run_type, t.task_state,
+       t.attempt, t.started_at, t.finished_at, t.duration_seconds,
+       t.rows_loaded, t.checked_at
+FROM sys.task_snapshot t
+JOIN ranked_runs r
+  ON r.dag_id = t.dag_id
+ AND r.run_id = t.run_id
+WHERE r.rn = 1;
