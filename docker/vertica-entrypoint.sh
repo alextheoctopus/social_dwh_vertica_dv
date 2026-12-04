@@ -78,6 +78,17 @@ if [ ! -d "$DATA_PATH/$DB_NAME" ]; then
 else
     echo "Starting database: $DB_NAME"
 
+    # Восстанавливаем конфигурацию существующей базы
+    if [ ! -f /opt/vertica/config/vertica_cluster.yaml ]; then
+        echo "Recovering Vertica configuration..."
+
+        run_as_admin "/opt/vertica/bin/vcluster manage_config recover \
+            --db-name $DB_NAME \
+            --hosts $NODE_IP \
+            --catalog-path $DATA_PATH"
+    fi
+
+    # Запускаем существующую базу
     run_as_admin "/opt/vertica/bin/vcluster start_db \
         --db-name $DB_NAME \
         --hosts $NODE_IP \

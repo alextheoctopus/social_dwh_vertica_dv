@@ -1,6 +1,6 @@
 # Лабораторная работа №2. Хранилище социальной сети на Vertica
 
-Безносова Александра, Денисова Мария, группа P3245.
+Безносова Александра, Денисова Мария, группа P4235.
 
 ## Цель и задачи работы
 
@@ -27,6 +27,15 @@ docker compose up -d --build
 docker compose ps
 ```
 
+запуск полного цикла
+```powershell
+docker compose exec airflow airflow dags trigger load_social_dwh
+```
+
+обновление мониторинга
+```powershell
+docker compose exec airflow airflow dags trigger refresh_monitoring
+```
 | Сервис | Подключение |
 |---|---|
 | Vertica в DBeaver | Хост `localhost`, порт `5433`, база `social_dwh`, пользователь `dbadmin`. Пароль задан в `VERTICA_DB_PASSWORD` в конфигурации Compose. |
@@ -81,6 +90,19 @@ SELECT dag_id, run_id, task_id, task_state, attempt, started_at,
        finished_at, duration_seconds, rows_loaded
 FROM sys.task_status ORDER BY started_at DESC NULLS LAST, task_id;
 ```
+Мониторинг 
+ функция проверки возвращает след. статусы
+Статус	Что означает
+OK	Все проверки пройдены
+MISSING	Ожидаемый DAG отсутствует
+NOT_REGISTERED	Обнаружен DAG, которого нет в эталоне
+INVALID_CRON	Некорректное CRON-выражение
+SCHEDULE_MISMATCH	Расписание отличается от эталона
+PAUSED	DAG поставлен на паузу
+MISSING_TASK	Не хватает обязательной задачи
+EXTRA_TASK	Есть незарегистрированная задача
+
+
 
 ## Проверка реализации
 
